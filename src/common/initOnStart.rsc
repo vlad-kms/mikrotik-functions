@@ -212,29 +212,62 @@
 }
 
 :global ipIsGray do={
-##############################
+###############################
 #   Check if the ipv4 address is "gray" or public.
 #   Input:
-#      ipfull - ipv4 address
+#      ipfull  - ipv4 address (with or without CIDR mask, e.g. 192.168.1.1 or 192.168.1.1/24)
+#      isDebug - enable logging or disabled
 #   Output:
-#      true   - the address is "gray", is not public
+#      true  - the address is "gray" (not public) or empty
 #      false - the address is public
-#224.0.0.0/4    Multicast
-#240.0.0.0/4    Reserved for future use
-#255.255.255.255/32 Limited broadcast
-##############################
+#
+#   Checked ranges:
+#      0.0.0.0/8         Current network
+#      10.0.0.0/8        Private network
+#      100.64.0.0/10     Carrier-grade NAT
+#      127.0.0.0/8       Loopback
+#      169.254.0.0/16    Link-local
+#      172.16.0.0/12     Private network
+#      192.0.0.0/24      IETF Protocol Assignments
+#      192.0.2.0/24      TEST-NET-1
+#      192.168.0.0/16    Private network
+#      198.18.0.0/15     Benchmark testing
+#      198.51.100.0/24   TEST-NET-2
+#      203.0.113.0/24    TEST-NET-3
+#      224.0.0.0/4       Multicast
+#      240.0.0.0/4       Reserved for future use
+#      255.255.255.255/32 Limited broadcast
+###############################
+  :global my2bool;
+  :global islogFunc;
+  :global logFunc;
+
+  :local isDeb ([$my2bool value=$isDebug] || [$my2bool value=$islogFunc]);
   :local isBogon false;
-  :local isDeb (false)
-  :if ([:typeof $ipfull] = "nothing" || [:len $ipfull] = 0) do={ :return true }
-  :set isBogon [:tobool ( ($ipfull in 192.168.0.0/16) or ( $ipfull in 10.0.0.0/8) or ( $ipfull in 172.16.0.0/12) )]
-  :set isBogon [:tobool ( $isBogon or ($ipfull in 0.0.0.0/8) or ( $ipfull in 100.64.0.0/10) or ( $ipfull in 127.0.0.0/8) )]
-  :set isBogon [:tobool ( $isBogon or ($ipfull in 169.254.0.0/16) or ( $ipfull in 192.0.0.0/24) or ( $ipfull in 192.0.2.0/24) )]
-  :set isBogon [:tobool ( $isBogon or ($ipfull in 198.18.0.0/15) or ( $ipfull in 198.51.100.0/24) or ( $ipfull in 203.0.113.0/24) )]
-  :set isBogon [:tobool ( $isBogon or ($ipfull in 224.0.0.0/4) or ( $ipfull in 240.0.0.0/4) or ( $ipfull in 255.255.255.255/32) )]
-  :if ($isDeb) do={
-    :log info "ipIsGray"
-    :log info $isBogon
+
+  $logFunc topic=info isDebug=$isDeb prefix=(">>> $0 START: isDebug=$isDebug; ipfull=") text=$ipfull
+
+  :if ([:typeof $ipfull] = "nothing" || [:len $ipfull] = 0) do={
+    $logFunc topic=info isDebug=$isDeb prefix=("$0: ") text="IP is empty or nothing."
+    $logFunc topic=info isDebug=$isDeb prefix=("<<< $0 END : IP= isBogon=true")
+    :return true;
   }
+
+  ### Удалить маску CIDR, если она присутствует, и преобразуйте в строгий тип 'ip' ###
+  :local rawStr [:tostr $ipfull];
+  :local slashPos [:find $rawStr "/"];
+  :if ([:typeof $slashPos] != "nil") do={
+    :set rawStr [:pick $rawStr 0 $slashPos];
+  }
+  :local ipAddr [:toip $rawStr];
+
+  :set isBogon ( ($ipAddr in 192.168.0.0/16) || ($ipAddr in 10.0.0.0/8) || ($ipAddr in 172.16.0.0/12) );
+  :set isBogon ( $isBogon || ($ipAddr in 0.0.0.0/8) || ($ipAddr in 100.64.0.0/10) || ($ipAddr in 127.0.0.0/8) );
+  :set isBogon ( $isBogon || ($ipAddr in 169.254.0.0/16) || ($ipAddr in 192.0.0.0/24) || ($ipAddr in 192.0.2.0/24) );
+  :set isBogon ( $isBogon || ($ipAddr in 198.18.0.0/15) || ($ipAddr in 198.51.100.0/24) || ($ipAddr in 203.0.113.0/24) );
+  :set isBogon ( $isBogon || ($ipAddr in 224.0.0.0/4) || ($ipAddr in 240.0.0.0/4) || ($ipAddr in 255.255.255.255/32) );
+
+  $logFunc topic=info isDebug=$isDeb prefix=("<<< $0 END : IP=$ipAddr isBogon=") text=$isBogon
   :return $isBogon
 }
 
