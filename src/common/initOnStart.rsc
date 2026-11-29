@@ -812,30 +812,24 @@
 ###############################
   :global my2bool;
   :global islogFunc;
+  :global islogFunc;
 
   #:global findPosix;
   :global findAndCount;
 
-  :local isDeb [$my2bool value=$isDebug];
-  :set $isDeb ([:tobool $islogFunc] || [:tobool $isDeb]);
+  :local isDeb ([$my2bool value=$isDebug] || [$my2bool value=$islogFunc]);
 
-  :if ($isDeb) do={
-    :log info "function: $0 BEGIN ==========================================================="
-    :log info "nameFQDN=$nameFQDN"
-    :log info "ret=$ret"
-  }
+  $logFunc topic=info isDebug=$isDeb text=(">>> $0 START: nameFQDN=$nameFQDN; isDebug=$isDebug")
+
   :local ret ""
   :local searchArray [$findAndCount valueStr=$nameFQDN charSearch="." searchAll=true]
-  :if ($isDeb) do={
-    :log info "searchArray=$searchArray"
-    :log info ("typeof searchArray=".[:typeof $searchArray])
-    :log info ($searchArray->0)
-    :log info ($searchArray->1)
-  }
+  $logFunc topic=info isDebug=$isDeb prefix=("$0 : searchArray=") text=$searchArray
+
   :local sCount ($searchArray->0)
   :if ($isDeb) do={
     :log info "sCount=$sCount"
   }
+  $logFunc topic=info isDebug=$isDeb prefix=("$0 : sCount=$sCount") text=""
   :if  ($sCount>1) do={
     ### Is there a domain in the hostname, i.e. above the level of the 2nd domain (3rd, 4th, etc.) ###
     :set ret [:pick $nameFQDN (($searchArray->1)+1) [:len $nameFQDN]]
@@ -843,10 +837,7 @@
     :set ret $nameFQDN
   }
 
-  :if ($isDeb) do={
-    :log info "ret=$ret"
-    :log info "function: $0 END ============================================================="
-  }
+  $logFunc topic=info isDebug=$isDeb prefix=("<<< $0 END return: ") text=$ret
   :return [:tostr $ret]
 }
 
