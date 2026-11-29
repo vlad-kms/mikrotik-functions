@@ -723,6 +723,7 @@
 ###############################
   :global my2bool;
   :global islogFunc;
+  :global logFunc;
 
   :global alwaysEnableInterfaces;
   :global statusIF;
@@ -730,75 +731,58 @@
 
   :local ifs;
 
-  :local isDeb [$my2bool value=$isDebug];
-  :set $isDeb ([:tobool $islogFunc] || [:tobool $isDeb]);
+  :local isDeb ([$my2bool value=$isDebug] || [$my2bool value=$islogFunc]);
 
-  :if ($isDeb) do={
-    :log info "function: $0 BEGIN ==========================================================="
-    :log info "ifaces=$ifaces"
-    :log info "isDeb=$isDeb"
-  }
+  $logFunc topic=info isDebug=$isDeb prefix=(">>> $0 START: isDebug=$isDebug; ifaces=") text=$ifaces
+
   ### prepare a list of interfaces that check for enabled and gray address ###
   ### If the iface parameter is passed and it is an array or a string,
   ### then this is the list or interface name to check.
   ### For now, the string type is not considered. ###
   ### Very bad work of a microtic with types of variables. News ###
-  :set $ifs $alwaysEnableInterfaces;
+  :set ifs $alwaysEnableInterfaces;
   :if ( [:typeof $ifaces]="array") do={
-    :set $ifs ($ifaces);
+    :set ifs ($ifaces);
   }
   :if ([:typeof $ifaces] = "str") do={
-    :set $ifs [:toarray "$ifaces"];
+    :set ifs [:toarray "$ifaces"];
   }
-  :if ($isDeb) do={
-    :log info "ifs:"
-    :log info $ifs
-  }
-  foreach iface in=$ifs do={
+  $logFunc topic=info isDebug=$isDeb text=("$0: “ËÔ ifs: $([:typeof $ifs])")
+  $logFunc topic=info isDebug=$isDeb prefix=("$0: ifs: ") text=$ifs
+  :foreach iface in=$ifs do={
     :local stat [$statusIF ifname=$iface];
     :local isBogon [$ipIsGray ipfull=($stat->"ipm")]
-    :local isEnb [:tobool ($stat->"running")]
+    :local isEnb ($stat->"running")
     :local changeStatus false;
-    :if ($isDeb) do={
-      :log info [:typeof $iface]
-      :log info "Interface: $iface"
-      :log info "Is private address: $isBogon"
-      :log info ($stat)
-      :log info ($stat->"ipm")
-      :log info "isEnb: $isEnb"
-      :log info [:typeof $isEnb]
-      :log info "isBogon: $isBogon"
-      :log info [:typeof $isBogon]
-    }
+    $logFunc topic=info isDebug=$isDeb text=("$0: “ËÔ iface: $([:typeof $iface])")
+    $logFunc topic=info isDebug=$isDeb text=("$0: Interface: $iface")
+    $logFunc topic=info isDebug=$isDeb text=("$0: Is private address: $isBogon")
+    $logFunc topic=info isDebug=$isDeb prefix=("$0: stat") text=$stat
+    $logFunc topic=info isDebug=$isDeb prefix=("$0: stat->ipm:") text=($stat->"ipm")
+    $logFunc topic=info isDebug=$isDeb text=("$0: “ËÔ isEnb: $([:typeof $isEnb])")
+    $logFunc topic=info isDebug=$isDeb text=("$0: isEnb: $isEnb")
+    $logFunc topic=info isDebug=$isDeb text=("$0: “ËÔ isBogon: $([:typeof $isBogon])")
+    $logFunc topic=info isDebug=$isDeb text=("$0: isBogon: $isBogon")
     :if ($isEnb) do={
       :if ($isBogon) do={
-        :if ($isDeb=true) do={
-          :log info "Active, but ip address is \"GRAY\" (not public). Reconnecting"
-        }
+        $logFunc topic=info isDebug=$isDeb text=("$0: Enabled. But ip address is \"GRAY\" (not public). Reconnecting")
         /interface disable $iface
         :set changeStatus true
         :delay 3000ms
         /interface enable $iface
       }
     } else={
-      :if ($isDeb=true) do={
-        :log info "Disbaled. Enabling"
-      }
+      $logFunc topic=info isDebug=$isDeb text=("$0: Disbaled. Enabling")
       :set changeStatus true
       /interface enable $iface
     }
-    :if ($isDeb) do={
-      :if (!$changeStatus) do={
-        :log info ("interface $iface NOT change status")
-      } else={
-        :log info ("interface $iface change status")
-      }
+    :if (!$changeStatus) do={
+      $logFunc topic=info isDebug=$isDeb text=("$0: interface $iface NOT change status")
+    } else={
+      $logFunc topic=info isDebug=$isDeb text=("$0: interface $iface change status")
     }
   }
-  :if ($isDeb) do={
-    :log info "function: $0 END ============================================================="
-  }
-#:log info "============================================================="
+  $logFunc topic=info isDebug=$isDeb prefix=("<<< $0 END ")
 }
 
 :global nameDomainFromFullname do={
@@ -812,7 +796,7 @@
 ###############################
   :global my2bool;
   :global islogFunc;
-  :global islogFunc;
+  :global logFunc;
 
   #:global findPosix;
   :global findAndCount;
@@ -851,6 +835,7 @@
 ###############################
   :global my2bool;
   :global islogFunc;
+  :global logFunc;
   :global findAndCount;
 
   :local isDeb ([$my2bool value=$isDebug] || [:tobool $islogFunc]);
