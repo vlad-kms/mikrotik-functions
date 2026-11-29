@@ -862,14 +862,9 @@
   :global islogFunc;
   :global findAndCount;
 
-  :local isDeb [$my2bool value=$isDebug];
-  :set $isDeb ([:tobool $islogFunc] || [:tobool $isDeb]);
+  :local isDeb ([$my2bool value=$isDebug] || [:tobool $islogFunc]);
 
-  :if ($isDeb) do={
-    :log info "function: $0 BEGIN ==========================================================="
-    :log info "isDebug=$isDebug"
-    :log info "isDeb=$isDeb"
-  }
+  $logFunc topic=info isDebug=$isDeb text=(">>> $0 START: isDebug: $isDebug")
 
   :local ret [:toarray ""]
   :local strVer [/system routerboard print as-value]
@@ -878,11 +873,8 @@
 
   :local findMV [$findAndCount valueStr=($ret->"ver") charSearch="."]
 
-  :if ($isDeb) do={
-    :log info "strVer=$strVer"
-    :log info "findMV:::"
-    :log info $findMV
-  }
+  $logFunc topic=info isDebug=$isDeb prefix="strVer: " text=$strVer
+  $logFunc topic=info isDebug=$isDeb prefix="findMV: " text=$findMV
 
   :if ( ($findMV->0)>0 ) do={
     :set ($ret->"strMajor") [:pick ($ret->"ver") begin=0 end=($findMV->1)]
@@ -891,11 +883,7 @@
     :set ($ret->"strMajor") "6"
   }
 
-  :if ($isDeb) do={
-    :log info "ret:::"
-    :log info $ret
-    :log info "function: $0 END ============================================================="
-  }
+  $logFunc topic=info isDebug=$isDeb prefix=("<<< $0 END return: ") text=$ret
   :return $ret
 }
 
@@ -966,16 +954,5 @@
       }
     }
   }
-  #:if ($logging && ([:typeof $text] = "str") && ($text != "")) do={
-  #  :if ($topic = "error") do={
-  #    :log error $text
-  #  } else={
-  #    :if ($topic = "warning") do={
-  #      :log warning $text
-  #    } else={
-  #      :log info $text
-  #    }
-  #  }
-  #}
 }
 ######################################################################
