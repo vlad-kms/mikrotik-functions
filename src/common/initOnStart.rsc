@@ -277,13 +277,16 @@
 #   Check if the ipv4 address is "gray" or public.
 #   Input:
 #      ipfull - ipv4 address
+#      isDebug - enable logging or disabled
 #   Output:
 #      true   - the address is "gray", is not public
 #      false - the address is public
 ##############################
   :global ipIsGray
+  :global islogFunc
 
-  :return [$ipIsGray ipfull=$ipfull]
+  :local isDeb ([$my2bool value=$isDebug] || [$my2bool value=$islogFunc]);
+  :return [$ipIsGray ipfull=$ipfull isDebug=$isDeb]
 }
 
 :global statusIF do={
