@@ -220,7 +220,7 @@
 #   Output:
 #      true  - the address is "gray" (not public) or empty
 #      false - the address is public
-#
+#      тип nothing - передан не ip address
 #   Checked ranges:
 #      0.0.0.0/8         Current network
 #      10.0.0.0/8        Private network
@@ -249,7 +249,7 @@
 
   :if ([:typeof $ipfull] = "nothing" || [:len $ipfull] = 0) do={
     $logFunc topic=info isDebug=$isDeb prefix=("$0: ") text="IP is empty or nothing."
-    $logFunc topic=info isDebug=$isDeb prefix=("<<< $0 END : IP= isBogon=true")
+    $logFunc topic=info isDebug=$isDeb prefix=("<<< $0 END : IP= isBogon=") text="true"
     :return true;
   }
 
@@ -260,7 +260,10 @@
     :set rawStr [:pick $rawStr 0 $slashPos];
   }
   :local ipAddr [:toip $rawStr];
-
+  if ([:typeof $ipAddr]="nothing" || $ipAddr="" || [:typeof $ipAddr]="nil") do={
+    $logFunc topic=error isDebug=$isDeb prefix=("<<< $0 END : IP=$ipAddr is not ip address")
+    :return
+  }
   :set isBogon ( ($ipAddr in 192.168.0.0/16) || ($ipAddr in 10.0.0.0/8) || ($ipAddr in 172.16.0.0/12) );
   :set isBogon ( $isBogon || ($ipAddr in 0.0.0.0/8) || ($ipAddr in 100.64.0.0/10) || ($ipAddr in 127.0.0.0/8) );
   :set isBogon ( $isBogon || ($ipAddr in 169.254.0.0/16) || ($ipAddr in 192.0.0.0/24) || ($ipAddr in 192.0.2.0/24) );
