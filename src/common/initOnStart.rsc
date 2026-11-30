@@ -140,75 +140,145 @@
 }
 
 :global my2bool do={
-##############################
-#   Converting to bool
+###############################
+#   Converting value to boolean.
+#   You can use both named parameters and positional parameters.
+#   Use:
+#   $my2bool value=$arg
+#   $my2bool $arg
 #   Input:
-#      value - value to convert
-#   Output: Bool (TRUE or FALSE).
+#      value / $1 - value to convert (bool, num, str, array, nothing, nil)
+#   Output: Bool (true or false)
 #      false -
-#           1) If nothing is transmitted;
+#           1) If nothing or nil is passed;
 #           2) If the transferred number is 0;
-#           3) If the string "false", "f", "0", "", "no", "n" is passed. Strings is case insensitive ;
-#           4) If [:tobool false] is passed, boolean false
-#      true - in all other cases
-##############################
-  :global upper
-  :local res [:tobool (false)]
-  :if ([:typeof $value]!="nothing" && $value!="nil") do={
-    :if ([:typeof $value]="str") do={
-      :if ([:len $value]=0) do={
-        :set $res (false)
+#           3) If the string "false", "f", "0", "", "no", "n", "nil", "null" is passed (case-insensitive);
+#           4) If boolean false is passed;
+#           5) If an empty array is passed;
+#      true  - in all other cases
+###############################
+  :global upper;
+
+  :local inputVal $value;
+  :if ([:typeof $inputVal] = "nothing") do={
+    :set inputVal $1;
+  }
+
+  :local res false;
+  :local vType [:typeof $inputVal];
+
+  :if ($vType != "nothing" && $vType != "nil") do={
+    :if ($vType = "str") do={
+      :if ([:len $inputVal] = 0) do={
+        :set res false;
       } else={
-        : local val [$upper value=$value]
-        :if ( $val="FALSE" || $val="F" || $val="0" || $val="NO" || $val="N") do={ :set $res (false) } else={ :set $res (true) }
+        :local val [$upper value=$inputVal];
+        :if ($val = "FALSE" || $val = "F" || $val = "0" || $val = "NO" || $val = "N" || $val = "NIL" || $val = "NULL") do={
+          :set res false;
+        } else={
+          :set res true;
+        }
       }
     } else={
-      :set $res [:tobool $value]
-      :if ([:typeof $res]="nil") do={ :set $res (false) }
+      :if ($vType = "array") do={
+        :if ([:len $inputVal] > 0) do={
+          :set res true;
+        } else={
+          :set res false;
+        }
+      } else={
+        :local conv [:tobool $inputVal];
+        :if ([:typeof $conv] = "bool") do={
+          :set res $conv;
+        } else={
+          :set res false;
+        }
+      }
     }
   }
-  :return $res
+
+  :return $res;
 }
 
 :global upper do={
 ##############################
 #   Converting a string to upper or lower case. Only ASCII ENG is converted
+#   You can use both named parameters and positional parameters.
+#   Use:
+#   upper value=arg
+#   upper arg
 #   Input:
 #      value - string to convert
 #      dir      - Indicates which register to convert, UPPER or LOWER.
 #                  If the string "l", "L", "0", "" or the number 0 is passed, then LOWER.
 #                  If nothing is transmitted and in other cases UPPER.
+#                  DEFAULT: UPPER
 #   Output:
 #      String in the required register, UPPER or LOWER
 ##############################
-  :local lower [:toarray "a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z"]
-  :local upper [:toarray "A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z"]
-  :local direction 1
-
-  :if ([:typeof $dir]!="nothing") do={
-    :local d [:tostr $dir]
-    if ( $d="l" || $d="L" || $d="0" || $d="" ) do={ :set $direction 0 }
+  # Собираем позиционные аргументы в массив (индексация с 0)
+  :local posArgs {$1; $2; $3};
+  :local pp 0;
+  # 1. Берем value (если не задан по имени — берем текущий позиционный и сдвигаем счетчик)
+  :local inputVal $value;
+  :if ([:typeof $inputVal] = "nothing") do={
+    :set inputVal ($posArgs->$pp);
+    :set pp ($pp + 1);
   }
-  :local result ""
-  :for idx from=0 to=([:len $value] - 1) do={
-    :local char [:pick $value $idx]
-    :local match
-    :if ($direction!=0) do={
-      # UPPER
-      :for i from=0 to=([:len $lower] - 1) do={
-        :set $match ($lower->$i)
-        :if ($char = $match) do={:set $char ($upper->$i)}
+  # 2. Берем dir (если не задан по имени — берем следующий позиционный и сдвигаем счетчик)
+  :local inputDir $dir;
+  :if ([:typeof $inputDir] = "nothing") do={
+    :set inputDir ($posArgs->$pp);
+    :set pp ($pp + 1);
+  }
+
+#  :local inputVal $value;
+#  :if ([:typeof $inputVal] = "nothing") do={
+#    :set inputVal $1;
+#  }
+#  :local inputDir $dir;
+#  :if ([:typeof $inputDir] = "nothing") do={
+#    :set inputDir $2;
+#  }
+
+  :if ([:typeof $inputVal] = "nothing" || [:typeof $inputVal] = "nil") do={
+    :return "";
+  }
+  :local strVal [:tostr $inputVal];
+  :local strLen [:len $strVal];
+  :if ($strLen = 0) do={
+    :return "";
+  }
+
+  :local lowerChars "abcdefghijklmnopqrstuvwxyz";
+  :local upperChars "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  :local direction 1;
+
+  :if ([:typeof $inputDir] != "nothing" && [:typeof $inputDir] != "nil") do={
+    :local d [:tostr $inputDir];
+    :if ($d = "l" || $d = "L" || $d = "0" || $d = "") do={
+      :set direction 0;
+    }
+  }
+
+  :local result "";
+  :for idx from=0 to=($strLen - 1) do={
+    :local char [:pick $strVal $idx];
+    :if ($direction != 0) do={
+      :local pos [:find $lowerChars $char];
+      :if ([:typeof $pos] = "num") do={
+        :set char [:pick $upperChars $pos];
       }
     } else={
-      # LOWER
-      :for i from=0 to=([:len $upper] -1) do={
-        :set $match ($upper->$i)
-        :if ($char = $match) do={:set $char ($lower->$i)}
+      :local pos [:find $upperChars $char];
+      :if ([:typeof $pos] = "num") do={
+        :set char [:pick $lowerChars $pos];
       }
     }
-    :set $result ($result.$char)
+    :set result ($result . $char);
   }
-  :return $result
+
+  :return $result;
 }
 
 :global ipIsGray do={
