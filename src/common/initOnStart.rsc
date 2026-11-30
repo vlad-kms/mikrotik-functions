@@ -205,8 +205,7 @@
 #   Converting a string to upper or lower case. Only ASCII ENG is converted
 #   You can use both named parameters and positional parameters.
 #   Use:
-#   upper value=arg
-#   upper arg
+#   upper value=text, upper value=text dir=L, upper text dir=L, upper dir=L text, upper text L
 #   Input:
 #      value - string to convert
 #      dir      - Indicates which register to convert, UPPER or LOWER.
@@ -284,6 +283,7 @@
 :global ipIsGray do={
 ###############################
 #   Check if the ipv4 address is "gray" or public.
+#   You can use both named parameters and positional parameters.
 #   Input:
 #      ipfull  - ipv4 address (with or without CIDR mask, e.g. 192.168.1.1 or 192.168.1.1/24)
 #      isDebug - enable logging or disabled
@@ -312,28 +312,45 @@
   :global islogFunc;
   :global logFunc;
 
-  :local isDeb ([$my2bool value=$isDebug] || [$my2bool value=$islogFunc]);
+  ### Parse named and positional parameters ###
+  :local posArgs {$1; $2};
+  :local pp 0;
+
+  :local inIp $ipfull;
+  :if ([:typeof $inIp] = "nothing") do={
+    :set inIp ($posArgs->$pp);
+    :set pp ($pp + 1);
+  }
+
+  :local inDebug $isDebug;
+  :if ([:typeof $inDebug] = "nothing") do={
+    :set inDebug ($posArgs->$pp);
+    :set pp ($pp + 1);
+  }
+
+  :local isDeb ([$my2bool $inDebug] || [$my2bool $islogFunc]);
   :local isBogon false;
 
-  $logFunc topic=info isDebug=$isDeb prefix=(">>> $0 START: isDebug=$isDebug; ipfull=") text=$ipfull
+  $logFunc topic=info isDebug=$isDeb prefix=(">>> $0 START: isDebug=$inDebug; ipfull=") text=$inIp
 
-  :if ([:typeof $ipfull] = "nothing" || [:len $ipfull] = 0) do={
+  :if ([:typeof $inIp] = "nothing" || [:len $inIp] = 0) do={
     $logFunc topic=info isDebug=$isDeb prefix=("$0: ") text="IP is empty or nothing."
     $logFunc topic=info isDebug=$isDeb prefix=("<<< $0 END : IP= isBogon=") text="true"
     :return true;
   }
 
-  ### ”далить маску CIDR, если она присутствует, и преобразуйте в строгий тип 'ip' ###
-  :local rawStr [:tostr $ipfull];
+  ### ”далить маску CIDR, если она присутствует, и преобразовать в строгий тип 'ip' ###
+  :local rawStr [:tostr $inIp];
   :local slashPos [:find $rawStr "/"];
   :if ([:typeof $slashPos] != "nil") do={
     :set rawStr [:pick $rawStr 0 $slashPos];
   }
   :local ipAddr [:toip $rawStr];
-  if ([:typeof $ipAddr]="nothing" || $ipAddr="" || [:typeof $ipAddr]="nil") do={
-    $logFunc topic=error isDebug=$isDeb prefix=("<<< $0 END : IP=$ipAddr is not ip address")
-    :return
+  :if ([:typeof $ipAddr] = "nothing" || $ipAddr = "" || [:typeof $ipAddr] = "nil") do={
+    $logFunc topic=error isDebug=$isDeb prefix=("<<< $0 END : IP=$rawStr is not ip address") text=""
+    :return;
   }
+
   :set isBogon ( ($ipAddr in 192.168.0.0/16) || ($ipAddr in 10.0.0.0/8) || ($ipAddr in 172.16.0.0/12) );
   :set isBogon ( $isBogon || ($ipAddr in 0.0.0.0/8) || ($ipAddr in 100.64.0.0/10) || ($ipAddr in 127.0.0.0/8) );
   :set isBogon ( $isBogon || ($ipAddr in 169.254.0.0/16) || ($ipAddr in 192.0.0.0/24) || ($ipAddr in 192.0.2.0/24) );
@@ -341,7 +358,7 @@
   :set isBogon ( $isBogon || ($ipAddr in 224.0.0.0/4) || ($ipAddr in 240.0.0.0/4) || ($ipAddr in 255.255.255.255/32) );
 
   $logFunc topic=info isDebug=$isDeb prefix=("<<< $0 END : IP=$ipAddr isBogon=") text=$isBogon
-  :return $isBogon
+  :return $isBogon;
 }
 
 :global isBogon do={
@@ -351,15 +368,32 @@
 #   Input:
 #      ipfull - ipv4 address
 #      isDebug - enable logging or disabled
+#      тип nothing - передан не ip address
 #   Output:
 #      true   - the address is "gray", is not public
 #      false - the address is public
 ##############################
   :global ipIsGray
   :global islogFunc
+  :global my2bool
 
-  :local isDeb ([$my2bool value=$isDebug] || [$my2bool value=$islogFunc]);
-  :return [$ipIsGray ipfull=$ipfull isDebug=$isDeb]
+  ### Parse named and positional parameters ###
+  :local posArgs {$1; $2};
+  :local pp 0;
+
+  :local inIp $ipfull;
+  :if ([:typeof $inIp] = "nothing") do={
+    :set inIp ($posArgs->$pp);
+    :set pp ($pp + 1);
+  }
+  :local inDebug $isDebug;
+  :if ([:typeof $inDebug] = "nothing") do={
+    :set inDebug ($posArgs->$pp);
+    :set pp ($pp + 1);
+  }
+
+  :local isDeb ([$my2bool value=$inDebug] || [$my2bool value=$islogFunc]);
+  :return [$ipIsGray ipfull=$inIp isDebug=$isDeb]
 }
 
 :global statusIF do={
