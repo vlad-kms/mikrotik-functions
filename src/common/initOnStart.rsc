@@ -207,11 +207,11 @@
 #   Use:
 #   upper value=text, upper value=text dir=L, upper text dir=L, upper dir=L text, upper text L
 #   Input:
-#      value - string to convert
-#      dir      - Indicates which register to convert, UPPER or LOWER.
-#                  If the string "l", "L", "0", "" or the number 0 is passed, then LOWER.
-#                  If nothing is transmitted and in other cases UPPER.
-#                  DEFAULT: UPPER
+#      value / $1   - string to convert
+#      dir   / $2   - Indicates which register to convert, UPPER or LOWER.
+#                   If the string "l", "L", "0", "" or the number 0 is passed, then LOWER.
+#                   If nothing is transmitted and in other cases UPPER.
+#                   DEFAULT: UPPER
 #   Output:
 #      String in the required register, UPPER or LOWER
 ##############################
@@ -285,8 +285,8 @@
 #   Check if the ipv4 address is "gray" or public.
 #   You can use both named parameters and positional parameters.
 #   Input:
-#      ipfull  - ipv4 address (with or without CIDR mask, e.g. 192.168.1.1 or 192.168.1.1/24)
-#      isDebug - enable logging or disabled
+#      ipfull  / $1 - ipv4 address (with or without CIDR mask, e.g. 192.168.1.1 or 192.168.1.1/24)
+#      isDebug / $2 - enable logging or disabled
 #   Output:
 #      true  - the address is "gray" (not public) or empty
 #      false - the address is public
@@ -366,8 +366,8 @@
 #   Is ALIAS function ipisGray
 #   Check if the ipv4 address is "gray" or public.
 #   Input:
-#      ipfull - ipv4 address
-#      isDebug - enable logging or disabled
+#      ipfull  / $1 - ipv4 address
+#      isDebug / $2 - enable logging or disabled
 #      тип nothing - передан не ip address
 #   Output:
 #      true   - the address is "gray", is not public
@@ -1006,72 +1006,103 @@
   :return $ret
 }
 
-:global logFunc  do={
+:global logFunc do={
 ###############################
 #   Logging
 #   Input:
-#      isDebug: ---- enable or disable logging, default == islogFunc
-#      text: ------- text for logging, default ""
-#      topic: ------ topic for :log, default info
-#      prefix: ----- prefix for text
+#      text    / $1 - text or array for logging, default ""
+#      topic   / $2 - topic for :log (info, warning, error), default info
+#      prefix  / $3 - prefix for text, default ""
+#      isDebug / $4 - enable or disable logging, default == islogFunc
 #   Output:
 #      none
 ###############################
-  :global islogFunc
-  :global my2bool
+  :global islogFunc;
+  :global my2bool;
+
+  ### Parse named and positional parameters ###
+  :local posArgs {$1; $2; $3; $4};
+  :local pp 0;
+
+  :local inText $text;
+  :if ([:typeof $inText] = "nothing") do={
+    :set inText ($posArgs->$pp);
+    :set pp ($pp + 1);
+  }
+
+  :local inTopic $topic;
+  :if ([:typeof $inTopic] = "nothing") do={
+    :set inTopic ($posArgs->$pp);
+    :set pp ($pp + 1);
+  }
+
+  :local inPrefix $prefix;
+  :if ([:typeof $inPrefix] = "nothing") do={
+    :set inPrefix ($posArgs->$pp);
+    :set pp ($pp + 1);
+  }
+
+  :local inDebug $isDebug;
+  :if ([:typeof $inDebug] = "nothing") do={
+    :set inDebug ($posArgs->$pp);
+    :set pp ($pp + 1);
+  }
 
   # 1. Определяем, включено ли логирование
-  :local logging ([$my2bool value=$isDebug] || [$my2bool value=$islogFunc])
+  :local logging ([$my2bool $inDebug] || [$my2bool $islogFunc]);
 
   # Если логирование включено
   :if ($logging) do={
     # 2. Локальная рекурсивная функция для сериализации массивов любой вложенности
     :local arr2str do={
-      :local out "["
-      :local first true
+      :local out "[";
+      :local first true;
       :foreach k,v in=$arr do={
-        :if (!$first) do={ :set out ($out . "; ") }
-        :set first false
+        :if (!$first) do={ :set out ($out . "; "); }
+        :set first false;
 
         :if ([:typeof $v] = "array") do={
           # Рекурсивный вызов для вложенного массива
-          :local sub [$self arr=$v self=$self]
-          :set out ($out . "$k=" . $sub)
+          :local sub [$self arr=$v self=$self];
+          :set out ($out . "$k=" . $sub);
         } else={
-          :set out ($out . "$k=" . [:tostr $v])
+          :set out ($out . "$k=" . [:tostr $v]);
         }
       }
-      :return ($out . "]")
+      :return ($out . "]");
     }
 
     # 3. Формируем основное тело сообщения
-    :local body ""
-    :if ([:typeof $text] = "array") do={
-      :set body [$arr2str arr=$text self=$arr2str]
+    :local body "";
+    :if ([:typeof $inText] = "array") do={
+      :set body [$arr2str arr=$inText self=$arr2str];
     } else={
-      :set body [:tostr $text]
+      :if (([:typeof $inText] != "nothing") && ([:typeof $inText] != "nil")) do={
+        :set body [:tostr $inText];
+      }
     }
 
     # 4. Добавляем prefix, если он передан
-    :local pfx ""
-    :if (([:typeof $prefix] != "nothing") && ([:typeof $prefix] != "nil")) do={
-      :set pfx [:tostr $prefix]
+    :local pfx "";
+    :if (([:typeof $inPrefix] != "nothing") && ([:typeof $inPrefix] != "nil")) do={
+      :set pfx [:tostr $inPrefix];
     }
 
-    :local fullMsg ($pfx . $body)
+    :local fullMsg ($pfx . $body);
 
     # 5. Вывод в системный лог
     :if ($fullMsg != "") do={
-      :if ($topic = "error") do={
-        :log error $fullMsg
+      :if ($inTopic = "error") do={
+        :log error $fullMsg;
       } else={
-        :if ($topic = "warning") do={
-          :log warning $fullMsg
+        :if ($inTopic = "warning") do={
+          :log warning $fullMsg;
         } else={
-          :log info $fullMsg
+          :log info $fullMsg;
         }
       }
     }
   }
 }
+
 ######################################################################
