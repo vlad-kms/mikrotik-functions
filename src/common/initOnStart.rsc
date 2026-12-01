@@ -140,102 +140,225 @@
 }
 
 :global my2bool do={
-##############################
-#   Converting to bool
+###############################
+#   Converting value to boolean.
+#   You can use both named parameters and positional parameters.
+#   Use:
+#   $my2bool value=$arg
+#   $my2bool $arg
 #   Input:
-#      value - value to convert
-#   Output: Bool (TRUE or FALSE).
+#      value / $1 - value to convert (bool, num, str, array, nothing, nil)
+#   Output: Bool (true or false)
 #      false -
-#           1) If nothing is transmitted;
+#           1) If nothing or nil is passed;
 #           2) If the transferred number is 0;
-#           3) If the string "false", "f", "0", "", "no", "n" is passed. Strings is case insensitive ;
-#           4) If [:tobool false] is passed, boolean false
-#      true - in all other cases
-##############################
-  :global upper
-  :local res [:tobool (false)]
-  :if ([:typeof $value]!="nothing" && $value!="nil") do={
-    :if ([:typeof $value]="str") do={
-      :if ([:len $value]=0) do={
-        :set $res (false)
+#           3) If the string "false", "f", "0", "", "no", "n", "nil", "null" is passed (case-insensitive);
+#           4) If boolean false is passed;
+#           5) If an empty array is passed;
+#      true  - in all other cases
+###############################
+  :global upper;
+
+  :local inputVal $value;
+  :if ([:typeof $inputVal] = "nothing") do={
+    :set inputVal $1;
+  }
+
+  :local res false;
+  :local vType [:typeof $inputVal];
+
+  :if ($vType != "nothing" && $vType != "nil") do={
+    :if ($vType = "str") do={
+      :if ([:len $inputVal] = 0) do={
+        :set res false;
       } else={
-        : local val [$upper value=$value]
-        :if ( $val="FALSE" || $val="F" || $val="0" || $val="NO" || $val="N") do={ :set $res (false) } else={ :set $res (true) }
+        :local val [$upper value=$inputVal];
+        :if ($val = "FALSE" || $val = "F" || $val = "0" || $val = "NO" || $val = "N" || $val = "NIL" || $val = "NULL") do={
+          :set res false;
+        } else={
+          :set res true;
+        }
       }
     } else={
-      :set $res [:tobool $value]
-      :if ([:typeof $res]="nil") do={ :set $res (false) }
+      :if ($vType = "array") do={
+        :if ([:len $inputVal] > 0) do={
+          :set res true;
+        } else={
+          :set res false;
+        }
+      } else={
+        :local conv [:tobool $inputVal];
+        :if ([:typeof $conv] = "bool") do={
+          :set res $conv;
+        } else={
+          :set res false;
+        }
+      }
     }
   }
-  :return $res
+
+  :return $res;
 }
 
 :global upper do={
 ##############################
 #   Converting a string to upper or lower case. Only ASCII ENG is converted
+#   You can use both named parameters and positional parameters.
+#   Use:
+#   upper value=text, upper value=text dir=L, upper text dir=L, upper dir=L text, upper text L
 #   Input:
-#      value - string to convert
-#      dir      - Indicates which register to convert, UPPER or LOWER.
-#                  If the string "l", "L", "0", "" or the number 0 is passed, then LOWER.
-#                  If nothing is transmitted and in other cases UPPER.
+#      value / $1   - string to convert
+#      dir   / $2   - Indicates which register to convert, UPPER or LOWER.
+#                   If the string "l", "L", "0", "" or the number 0 is passed, then LOWER.
+#                   If nothing is transmitted and in other cases UPPER.
+#                   DEFAULT: UPPER
 #   Output:
 #      String in the required register, UPPER or LOWER
 ##############################
-  :local lower [:toarray "a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z"]
-  :local upper [:toarray "A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z"]
-  :local direction 1
-
-  :if ([:typeof $dir]!="nothing") do={
-    :local d [:tostr $dir]
-    if ( $d="l" || $d="L" || $d="0" || $d="" ) do={ :set $direction 0 }
+  # Собираем позиционные аргументы в массив (индексация с 0)
+  :local posArgs {$1; $2; $3};
+  :local pp 0;
+  # 1. Берем value (если не задан по имени — берем текущий позиционный и сдвигаем счетчик)
+  :local inputVal $value;
+  :if ([:typeof $inputVal] = "nothing") do={
+    :set inputVal ($posArgs->$pp);
+    :set pp ($pp + 1);
   }
-  :local result ""
-  :for idx from=0 to=([:len $value] - 1) do={
-    :local char [:pick $value $idx]
-    :local match
-    :if ($direction!=0) do={
-      # UPPER
-      :for i from=0 to=([:len $lower] - 1) do={
-        :set $match ($lower->$i)
-        :if ($char = $match) do={:set $char ($upper->$i)}
+  # 2. Берем dir (если не задан по имени — берем следующий позиционный и сдвигаем счетчик)
+  :local inputDir $dir;
+  :if ([:typeof $inputDir] = "nothing") do={
+    :set inputDir ($posArgs->$pp);
+    :set pp ($pp + 1);
+  }
+
+#  :local inputVal $value;
+#  :if ([:typeof $inputVal] = "nothing") do={
+#    :set inputVal $1;
+#  }
+#  :local inputDir $dir;
+#  :if ([:typeof $inputDir] = "nothing") do={
+#    :set inputDir $2;
+#  }
+
+  :if ([:typeof $inputVal] = "nothing" || [:typeof $inputVal] = "nil") do={
+    :return "";
+  }
+  :local strVal [:tostr $inputVal];
+  :local strLen [:len $strVal];
+  :if ($strLen = 0) do={
+    :return "";
+  }
+
+  :local lowerChars "abcdefghijklmnopqrstuvwxyz";
+  :local upperChars "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  :local direction 1;
+
+  :if ([:typeof $inputDir] != "nothing" && [:typeof $inputDir] != "nil") do={
+    :local d [:tostr $inputDir];
+    :if ($d = "l" || $d = "L" || $d = "0" || $d = "") do={
+      :set direction 0;
+    }
+  }
+
+  :local result "";
+  :for idx from=0 to=($strLen - 1) do={
+    :local char [:pick $strVal $idx];
+    :if ($direction != 0) do={
+      :local pos [:find $lowerChars $char];
+      :if ([:typeof $pos] = "num") do={
+        :set char [:pick $upperChars $pos];
       }
     } else={
-      # LOWER
-      :for i from=0 to=([:len $upper] -1) do={
-        :set $match ($upper->$i)
-        :if ($char = $match) do={:set $char ($lower->$i)}
+      :local pos [:find $upperChars $char];
+      :if ([:typeof $pos] = "num") do={
+        :set char [:pick $lowerChars $pos];
       }
     }
-    :set $result ($result.$char)
+    :set result ($result . $char);
   }
-  :return $result
+
+  :return $result;
 }
 
 :global ipIsGray do={
-##############################
+###############################
 #   Check if the ipv4 address is "gray" or public.
+#   You can use both named parameters and positional parameters.
 #   Input:
-#      ipfull - ipv4 address
+#      ipfull  / $1 - ipv4 address (with or without CIDR mask, e.g. 192.168.1.1 or 192.168.1.1/24)
+#      isDebug / $2 - enable logging or disabled
 #   Output:
-#      true   - the address is "gray", is not public
+#      true  - the address is "gray" (not public) or empty
 #      false - the address is public
-#224.0.0.0/4    Multicast
-#240.0.0.0/4    Reserved for future use
-#255.255.255.255/32 Limited broadcast
-##############################
-  :local isBogon false;
-  :local isDeb (false)
-  :if ([:typeof $ipfull] = "nothing" || [:len $ipfull] = 0) do={ :return true }
-  :set isBogon [:tobool ( ($ipfull in 192.168.0.0/16) or ( $ipfull in 10.0.0.0/8) or ( $ipfull in 172.16.0.0/12) )]
-  :set isBogon [:tobool ( $isBogon or ($ipfull in 0.0.0.0/8) or ( $ipfull in 100.64.0.0/10) or ( $ipfull in 127.0.0.0/8) )]
-  :set isBogon [:tobool ( $isBogon or ($ipfull in 169.254.0.0/16) or ( $ipfull in 192.0.0.0/24) or ( $ipfull in 192.0.2.0/24) )]
-  :set isBogon [:tobool ( $isBogon or ($ipfull in 198.18.0.0/15) or ( $ipfull in 198.51.100.0/24) or ( $ipfull in 203.0.113.0/24) )]
-  :set isBogon [:tobool ( $isBogon or ($ipfull in 224.0.0.0/4) or ( $ipfull in 240.0.0.0/4) or ( $ipfull in 255.255.255.255/32) )]
-  :if ($isDeb) do={
-    :log info "ipIsGray"
-    :log info $isBogon
+#      тип nothing - передан не ip address
+#   Checked ranges:
+#      0.0.0.0/8         Current network
+#      10.0.0.0/8        Private network
+#      100.64.0.0/10     Carrier-grade NAT
+#      127.0.0.0/8       Loopback
+#      169.254.0.0/16    Link-local
+#      172.16.0.0/12     Private network
+#      192.0.0.0/24      IETF Protocol Assignments
+#      192.0.2.0/24      TEST-NET-1
+#      192.168.0.0/16    Private network
+#      198.18.0.0/15     Benchmark testing
+#      198.51.100.0/24   TEST-NET-2
+#      203.0.113.0/24    TEST-NET-3
+#      224.0.0.0/4       Multicast
+#      240.0.0.0/4       Reserved for future use
+#      255.255.255.255/32 Limited broadcast
+###############################
+  :global my2bool;
+  :global islogFunc;
+  :global logFunc;
+
+  ### Parse named and positional parameters ###
+  :local posArgs {$1; $2};
+  :local pp 0;
+
+  :local inIp $ipfull;
+  :if ([:typeof $inIp] = "nothing") do={
+    :set inIp ($posArgs->$pp);
+    :set pp ($pp + 1);
   }
-  :return $isBogon
+
+  :local inDebug $isDebug;
+  :if ([:typeof $inDebug] = "nothing") do={
+    :set inDebug ($posArgs->$pp);
+    :set pp ($pp + 1);
+  }
+
+  :local isDeb ([$my2bool $inDebug] || [$my2bool $islogFunc]);
+  :local isBogon false;
+
+  $logFunc topic=info isDebug=$isDeb prefix=(">>> $0 START: isDebug=$inDebug; ipfull=") text=$inIp
+
+  :if ([:typeof $inIp] = "nothing" || [:len $inIp] = 0) do={
+    $logFunc topic=info isDebug=$isDeb prefix=("$0: ") text="IP is empty or nothing."
+    $logFunc topic=info isDebug=$isDeb prefix=("<<< $0 END : IP= isBogon=") text="true"
+    :return true;
+  }
+
+  ### Удалить маску CIDR, если она присутствует, и преобразовать в строгий тип 'ip' ###
+  :local rawStr [:tostr $inIp];
+  :local slashPos [:find $rawStr "/"];
+  :if ([:typeof $slashPos] != "nil") do={
+    :set rawStr [:pick $rawStr 0 $slashPos];
+  }
+  :local ipAddr [:toip $rawStr];
+  :if ([:typeof $ipAddr] = "nothing" || $ipAddr = "" || [:typeof $ipAddr] = "nil") do={
+    $logFunc topic=error isDebug=$isDeb prefix=("<<< $0 END : IP=$rawStr is not ip address") text=""
+    :return;
+  }
+
+  :set isBogon ( ($ipAddr in 192.168.0.0/16) || ($ipAddr in 10.0.0.0/8) || ($ipAddr in 172.16.0.0/12) );
+  :set isBogon ( $isBogon || ($ipAddr in 0.0.0.0/8) || ($ipAddr in 100.64.0.0/10) || ($ipAddr in 127.0.0.0/8) );
+  :set isBogon ( $isBogon || ($ipAddr in 169.254.0.0/16) || ($ipAddr in 192.0.0.0/24) || ($ipAddr in 192.0.2.0/24) );
+  :set isBogon ( $isBogon || ($ipAddr in 198.18.0.0/15) || ($ipAddr in 198.51.100.0/24) || ($ipAddr in 203.0.113.0/24) );
+  :set isBogon ( $isBogon || ($ipAddr in 224.0.0.0/4) || ($ipAddr in 240.0.0.0/4) || ($ipAddr in 255.255.255.255/32) );
+
+  $logFunc topic=info isDebug=$isDeb prefix=("<<< $0 END : IP=$ipAddr isBogon=") text=$isBogon
+  :return $isBogon;
 }
 
 :global isBogon do={
@@ -243,14 +366,34 @@
 #   Is ALIAS function ipisGray
 #   Check if the ipv4 address is "gray" or public.
 #   Input:
-#      ipfull - ipv4 address
+#      ipfull  / $1 - ipv4 address
+#      isDebug / $2 - enable logging or disabled
+#      тип nothing - передан не ip address
 #   Output:
 #      true   - the address is "gray", is not public
 #      false - the address is public
 ##############################
   :global ipIsGray
+  :global islogFunc
+  :global my2bool
 
-  :return [$ipIsGray ipfull=$ipfull]
+  ### Parse named and positional parameters ###
+  :local posArgs {$1; $2};
+  :local pp 0;
+
+  :local inIp $ipfull;
+  :if ([:typeof $inIp] = "nothing") do={
+    :set inIp ($posArgs->$pp);
+    :set pp ($pp + 1);
+  }
+  :local inDebug $isDebug;
+  :if ([:typeof $inDebug] = "nothing") do={
+    :set inDebug ($posArgs->$pp);
+    :set pp ($pp + 1);
+  }
+
+  :local isDeb ([$my2bool value=$inDebug] || [$my2bool value=$islogFunc]);
+  :return [$ipIsGray ipfull=$inIp isDebug=$isDeb]
 }
 
 :global statusIF do={
@@ -723,6 +866,7 @@
 ###############################
   :global my2bool;
   :global islogFunc;
+  :global logFunc;
 
   :global alwaysEnableInterfaces;
   :global statusIF;
@@ -730,75 +874,58 @@
 
   :local ifs;
 
-  :local isDeb [$my2bool value=$isDebug];
-  :set $isDeb ([:tobool $islogFunc] || [:tobool $isDeb]);
+  :local isDeb ([$my2bool value=$isDebug] || [$my2bool value=$islogFunc]);
 
-  :if ($isDeb) do={
-    :log info "function: $0 BEGIN ==========================================================="
-    :log info "ifaces=$ifaces"
-    :log info "isDeb=$isDeb"
-  }
+  $logFunc topic=info isDebug=$isDeb prefix=(">>> $0 START: isDebug=$isDebug; ifaces=") text=$ifaces
+
   ### prepare a list of interfaces that check for enabled and gray address ###
   ### If the iface parameter is passed and it is an array or a string,
   ### then this is the list or interface name to check.
   ### For now, the string type is not considered. ###
   ### Very bad work of a microtic with types of variables. News ###
-  :set $ifs $alwaysEnableInterfaces;
+  :set ifs $alwaysEnableInterfaces;
   :if ( [:typeof $ifaces]="array") do={
-    :set $ifs ($ifaces);
+    :set ifs ($ifaces);
   }
   :if ([:typeof $ifaces] = "str") do={
-    :set $ifs [:toarray "$ifaces"];
+    :set ifs [:toarray "$ifaces"];
   }
-  :if ($isDeb) do={
-    :log info "ifs:"
-    :log info $ifs
-  }
-  foreach iface in=$ifs do={
+  $logFunc topic=info isDebug=$isDeb text=("$0: Тип ifs: $([:typeof $ifs])")
+  $logFunc topic=info isDebug=$isDeb prefix=("$0: ifs: ") text=$ifs
+  :foreach iface in=$ifs do={
     :local stat [$statusIF ifname=$iface];
     :local isBogon [$ipIsGray ipfull=($stat->"ipm")]
-    :local isEnb [:tobool ($stat->"running")]
+    :local isEnb ($stat->"running")
     :local changeStatus false;
-    :if ($isDeb) do={
-      :log info [:typeof $iface]
-      :log info "Interface: $iface"
-      :log info "Is private address: $isBogon"
-      :log info ($stat)
-      :log info ($stat->"ipm")
-      :log info "isEnb: $isEnb"
-      :log info [:typeof $isEnb]
-      :log info "isBogon: $isBogon"
-      :log info [:typeof $isBogon]
-    }
+    $logFunc topic=info isDebug=$isDeb text=("$0: Тип iface: $([:typeof $iface])")
+    $logFunc topic=info isDebug=$isDeb text=("$0: Interface: $iface")
+    $logFunc topic=info isDebug=$isDeb text=("$0: Is private address: $isBogon")
+    $logFunc topic=info isDebug=$isDeb prefix=("$0: stat") text=$stat
+    $logFunc topic=info isDebug=$isDeb prefix=("$0: stat->ipm:") text=($stat->"ipm")
+    $logFunc topic=info isDebug=$isDeb text=("$0: Тип isEnb: $([:typeof $isEnb])")
+    $logFunc topic=info isDebug=$isDeb text=("$0: isEnb: $isEnb")
+    $logFunc topic=info isDebug=$isDeb text=("$0: Тип isBogon: $([:typeof $isBogon])")
+    $logFunc topic=info isDebug=$isDeb text=("$0: isBogon: $isBogon")
     :if ($isEnb) do={
       :if ($isBogon) do={
-        :if ($isDeb=true) do={
-          :log info "Active, but ip address is \"GRAY\" (not public). Reconnecting"
-        }
+        $logFunc topic=info isDebug=$isDeb text=("$0: Enabled. But ip address is \"GRAY\" (not public). Reconnecting")
         /interface disable $iface
         :set changeStatus true
         :delay 3000ms
         /interface enable $iface
       }
     } else={
-      :if ($isDeb=true) do={
-        :log info "Disbaled. Enabling"
-      }
+      $logFunc topic=info isDebug=$isDeb text=("$0: Disbaled. Enabling")
       :set changeStatus true
       /interface enable $iface
     }
-    :if ($isDeb) do={
-      :if (!$changeStatus) do={
-        :log info ("interface $iface NOT change status")
-      } else={
-        :log info ("interface $iface change status")
-      }
+    :if (!$changeStatus) do={
+      $logFunc topic=info isDebug=$isDeb text=("$0: interface $iface NOT change status")
+    } else={
+      $logFunc topic=info isDebug=$isDeb text=("$0: interface $iface change status")
     }
   }
-  :if ($isDeb) do={
-    :log info "function: $0 END ============================================================="
-  }
-#:log info "============================================================="
+  $logFunc topic=info isDebug=$isDeb prefix=("<<< $0 END ")
 }
 
 :global nameDomainFromFullname do={
@@ -812,30 +939,24 @@
 ###############################
   :global my2bool;
   :global islogFunc;
+  :global logFunc;
 
   #:global findPosix;
   :global findAndCount;
 
-  :local isDeb [$my2bool value=$isDebug];
-  :set $isDeb ([:tobool $islogFunc] || [:tobool $isDeb]);
+  :local isDeb ([$my2bool value=$isDebug] || [$my2bool value=$islogFunc]);
 
-  :if ($isDeb) do={
-    :log info "function: $0 BEGIN ==========================================================="
-    :log info "nameFQDN=$nameFQDN"
-    :log info "ret=$ret"
-  }
+  $logFunc topic=info isDebug=$isDeb text=(">>> $0 START: nameFQDN=$nameFQDN; isDebug=$isDebug")
+
   :local ret ""
   :local searchArray [$findAndCount valueStr=$nameFQDN charSearch="." searchAll=true]
-  :if ($isDeb) do={
-    :log info "searchArray=$searchArray"
-    :log info ("typeof searchArray=".[:typeof $searchArray])
-    :log info ($searchArray->0)
-    :log info ($searchArray->1)
-  }
+  $logFunc topic=info isDebug=$isDeb prefix=("$0 : searchArray=") text=$searchArray
+
   :local sCount ($searchArray->0)
   :if ($isDeb) do={
     :log info "sCount=$sCount"
   }
+  $logFunc topic=info isDebug=$isDeb prefix=("$0 : sCount=$sCount") text=""
   :if  ($sCount>1) do={
     ### Is there a domain in the hostname, i.e. above the level of the 2nd domain (3rd, 4th, etc.) ###
     :set ret [:pick $nameFQDN (($searchArray->1)+1) [:len $nameFQDN]]
@@ -843,10 +964,7 @@
     :set ret $nameFQDN
   }
 
-  :if ($isDeb) do={
-    :log info "ret=$ret"
-    :log info "function: $0 END ============================================================="
-  }
+  $logFunc topic=info isDebug=$isDeb prefix=("<<< $0 END return: ") text=$ret
   :return [:tostr $ret]
 }
 
@@ -860,16 +978,12 @@
 ###############################
   :global my2bool;
   :global islogFunc;
+  :global logFunc;
   :global findAndCount;
 
-  :local isDeb [$my2bool value=$isDebug];
-  :set $isDeb ([:tobool $islogFunc] || [:tobool $isDeb]);
+  :local isDeb ([$my2bool value=$isDebug] || [:tobool $islogFunc]);
 
-  :if ($isDeb) do={
-    :log info "function: $0 BEGIN ==========================================================="
-    :log info "isDebug=$isDebug"
-    :log info "isDeb=$isDeb"
-  }
+  $logFunc topic=info isDebug=$isDeb text=(">>> $0 START: isDebug: $isDebug")
 
   :local ret [:toarray ""]
   :local strVer [/system routerboard print as-value]
@@ -878,11 +992,8 @@
 
   :local findMV [$findAndCount valueStr=($ret->"ver") charSearch="."]
 
-  :if ($isDeb) do={
-    :log info "strVer=$strVer"
-    :log info "findMV:::"
-    :log info $findMV
-  }
+  $logFunc topic=info isDebug=$isDeb prefix="strVer: " text=$strVer
+  $logFunc topic=info isDebug=$isDeb prefix="findMV: " text=$findMV
 
   :if ( ($findMV->0)>0 ) do={
     :set ($ret->"strMajor") [:pick ($ret->"ver") begin=0 end=($findMV->1)]
@@ -891,91 +1002,107 @@
     :set ($ret->"strMajor") "6"
   }
 
-  :if ($isDeb) do={
-    :log info "ret:::"
-    :log info $ret
-    :log info "function: $0 END ============================================================="
-  }
+  $logFunc topic=info isDebug=$isDeb prefix=("<<< $0 END return: ") text=$ret
   :return $ret
 }
 
-:global logFunc  do={
+:global logFunc do={
 ###############################
 #   Logging
 #   Input:
-#      isDebug: ---- enable or disable logging, default == islogFunc
-#      text: ------- text for logging, default ""
-#      topic: ------ topic for :log, default info
-#      prefix: ----- prefix for text
+#      text    / $1 - text or array for logging, default ""
+#      topic   / $2 - topic for :log (info, warning, error), default info
+#      prefix  / $3 - prefix for text, default ""
+#      isDebug / $4 - enable or disable logging, default == islogFunc
 #   Output:
 #      none
 ###############################
-  :global islogFunc
-  :global my2bool
+  :global islogFunc;
+  :global my2bool;
+
+  ### Parse named and positional parameters ###
+  :local posArgs {$1; $2; $3; $4};
+  :local pp 0;
+
+  :local inText $text;
+  :if ([:typeof $inText] = "nothing") do={
+    :set inText ($posArgs->$pp);
+    :set pp ($pp + 1);
+  }
+
+  :local inTopic $topic;
+  :if ([:typeof $inTopic] = "nothing") do={
+    :set inTopic ($posArgs->$pp);
+    :set pp ($pp + 1);
+  }
+
+  :local inPrefix $prefix;
+  :if ([:typeof $inPrefix] = "nothing") do={
+    :set inPrefix ($posArgs->$pp);
+    :set pp ($pp + 1);
+  }
+
+  :local inDebug $isDebug;
+  :if ([:typeof $inDebug] = "nothing") do={
+    :set inDebug ($posArgs->$pp);
+    :set pp ($pp + 1);
+  }
 
   # 1. Определяем, включено ли логирование
-  :local logging ([$my2bool value=$isDebug] || [$my2bool value=$islogFunc])
+  :local logging ([$my2bool $inDebug] || [$my2bool $islogFunc]);
 
   # Если логирование включено
   :if ($logging) do={
     # 2. Локальная рекурсивная функция для сериализации массивов любой вложенности
     :local arr2str do={
-      :local out "["
-      :local first true
+      :local out "[";
+      :local first true;
       :foreach k,v in=$arr do={
-        :if (!$first) do={ :set out ($out . "; ") }
-        :set first false
+        :if (!$first) do={ :set out ($out . "; "); }
+        :set first false;
 
         :if ([:typeof $v] = "array") do={
           # Рекурсивный вызов для вложенного массива
-          :local sub [$self arr=$v self=$self]
-          :set out ($out . "$k=" . $sub)
+          :local sub [$self arr=$v self=$self];
+          :set out ($out . "$k=" . $sub);
         } else={
-          :set out ($out . "$k=" . [:tostr $v])
+          :set out ($out . "$k=" . [:tostr $v]);
         }
       }
-      :return ($out . "]")
+      :return ($out . "]");
     }
 
     # 3. Формируем основное тело сообщения
-    :local body ""
-    :if ([:typeof $text] = "array") do={
-      :set body [$arr2str arr=$text self=$arr2str]
+    :local body "";
+    :if ([:typeof $inText] = "array") do={
+      :set body [$arr2str arr=$inText self=$arr2str];
     } else={
-      :set body [:tostr $text]
+      :if (([:typeof $inText] != "nothing") && ([:typeof $inText] != "nil")) do={
+        :set body [:tostr $inText];
+      }
     }
 
     # 4. Добавляем prefix, если он передан
-    :local pfx ""
-    :if (([:typeof $prefix] != "nothing") && ([:typeof $prefix] != "nil")) do={
-      :set pfx [:tostr $prefix]
+    :local pfx "";
+    :if (([:typeof $inPrefix] != "nothing") && ([:typeof $inPrefix] != "nil")) do={
+      :set pfx [:tostr $inPrefix];
     }
 
-    :local fullMsg ($pfx . $body)
+    :local fullMsg ($pfx . $body);
 
     # 5. Вывод в системный лог
     :if ($fullMsg != "") do={
-      :if ($topic = "error") do={
-        :log error $fullMsg
+      :if ($inTopic = "error") do={
+        :log error $fullMsg;
       } else={
-        :if ($topic = "warning") do={
-          :log warning $fullMsg
+        :if ($inTopic = "warning") do={
+          :log warning $fullMsg;
         } else={
-          :log info $fullMsg
+          :log info $fullMsg;
         }
       }
     }
   }
-  #:if ($logging && ([:typeof $text] = "str") && ($text != "")) do={
-  #  :if ($topic = "error") do={
-  #    :log error $text
-  #  } else={
-  #    :if ($topic = "warning") do={
-  #      :log warning $text
-  #    } else={
-  #      :log info $text
-  #    }
-  #  }
-  #}
 }
+
 ######################################################################
